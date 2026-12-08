@@ -3872,17 +3872,19 @@ Whether to report errors
 @node Org Links
 @section Org Links
 
-Majutsu defines two Org link types@comma{} like Orgit does for Magit:
+Majutsu defines three Org link types@comma{} like Orgit does for Magit:
 
 @example
-majutsu:/path/to/repo/            opens the repository's log
-majutsu-rev:/path/to/repo/::REV   opens the diff of the revision
+majutsu:/path/to/repo/                     opens the repository's log
+majutsu-rev:/path/to/repo/::REV            opens the diff of the revision
+majutsu-bookmark:/path/to/repo/::BOOKMARK  opens the diff of the revision
+                                           the bookmark points to now
 @end example
 
-@code{org-store-link} in a Majutsu buffer stores a link to the revision at point@comma{}
-or to the repository; with several revisions in the region it stores one
-link for each.  @code{org-insert-link} inserts them@comma{} and completes either type
-by asking for a repository and a revision.  Nothing needs to be enabled.
+@code{org-store-link} in a Majutsu buffer stores a link to the bookmark at point@comma{}
+to the revision at point@comma{} or to the repository; with several revisions in the region it stores one
+link for each.  @code{org-insert-link} inserts them@comma{} and completes each type
+by asking for a repository and a revision or bookmark.  Nothing needs to be enabled.
 
 @node Bug References
 @section Bug References

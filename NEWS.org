@@ -2,6 +2,14 @@
 #+AUTHOR: 0WD0
 
 * [Unreleased]
+** New features
+
+- Bookmark Org links ::
+  ~org-store-link~ on a bookmark, or on a revision that has one, can
+  store a =majutsu-bookmark:= link.  It
+  opens the revision the bookmark points to when followed, so it stays
+  current as the bookmark moves.
+
 ** Upcoming
 
 - Resolving with Ediff ::

@@ -11,11 +11,13 @@
 
 ;;; Commentary:
 
-;; This library defines the Org link types `majutsu' and `majutsu-rev',
-;; in the spirit of `orgit' for Magit:
+;; This library defines the Org link types `majutsu', `majutsu-rev' and
+;; `majutsu-bookmark', in the spirit of `orgit' for Magit:
 ;;
-;;   majutsu:/path/to/repo/            opens the repository's log
-;;   majutsu-rev:/path/to/repo/::REV   opens the revision
+;;   majutsu:/path/to/repo/                     opens the repository's log
+;;   majutsu-rev:/path/to/repo/::REV            opens the revision
+;;   majutsu-bookmark:/path/to/repo/::BOOKMARK  opens the bookmark's
+;;                                              current target
 ;;
 ;; Use `org-store-link' inside a Majutsu buffer to store a link and
 ;; `org-insert-link' to insert it.  When the region selects several
@@ -30,6 +32,10 @@
 (declare-function majutsu-log "majutsu-log" (&optional directory))
 (declare-function majutsu-diff-revset "majutsu-diff"
                   (revset &optional args range filesets))
+(declare-function majutsu-read-bookmark-name "majutsu-bookmark"
+                  (prompt &optional default require-match))
+(declare-function majutsu--bookmarks-for-revision "majutsu-bookmark"
+                  (rev &optional bookmark-type))
 
 (defvar majutsu-org--store-revision-only nil
   "When non-nil, offer only the `majutsu-rev' store function.
@@ -56,6 +62,29 @@ Bound while storing one link per revision in an active region.")
               (root (majutsu-org--root)))
     (majutsu-org--store-revision root revision)))
 
+(defun majutsu-org--bookmark-at-point ()
+  "Return the bookmark at point, else a local bookmark of the revision there."
+  (or (majutsu-bookmark-at-point)
+      (when-let* ((revision (majutsu-revision-at-point)))
+        ;; ponytail: first bookmark only; ask when a revision has several
+        ;; and that turns out to matter.
+        (car (majutsu--bookmarks-for-revision revision 'local)))))
+
+(defun majutsu-org-store-bookmark ()
+  "Store a `majutsu-bookmark' link to the bookmark at point.
+On a revision without a bookmark under point, use one of its local
+bookmarks."
+  (when-let* (((derived-mode-p 'majutsu-mode))
+              ((not majutsu-org--store-revision-only))
+              (bookmark (majutsu-org--bookmark-at-point))
+              (root (majutsu-org--root)))
+    (let ((bookmark (substring-no-properties bookmark)))
+      (org-link-store-props
+       :type "majutsu-bookmark"
+       :link (format "majutsu-bookmark:%s::%s" root bookmark)
+       :description (format "%s::%s (bookmark)"
+                            (abbreviate-file-name root) bookmark)))))
+
 (defun majutsu-org-store-repository ()
   "Store a `majutsu' link to the current repository."
   (when (and (derived-mode-p 'majutsu-mode)
@@ -72,7 +101,8 @@ Bound while storing one link per revision in an active region.")
 With several revisions selected in the region, store one
 `majutsu-rev' link per revision.  Otherwise behave like
 `org-store-link'; when both the repository and a revision are
-available, Org asks which link to store, preferring the revision."
+available, Org asks which link to store, preferring a bookmark at
+point, then the revision."
   (interactive "P")
   (if-let* ((sections (magit-region-sections 'jj-commit)))
       (save-excursion
@@ -96,6 +126,15 @@ available, Org asks which link to store, preferring the revision."
                                    (expand-file-name repository))))
     (majutsu-diff-revset revision)))
 
+(defun majutsu-org-complete-bookmark (&optional _arg)
+  "Complete a `majutsu-bookmark' link by reading a repository and bookmark."
+  (let* ((root (or (majutsu-org--root)
+                   (file-name-as-directory
+                    (expand-file-name (read-directory-name "Repository: ")))))
+         (default-directory root))
+    (format "majutsu-bookmark:%s::%s"
+            root (majutsu-read-bookmark-name "Bookmark" nil t))))
+
 (defun majutsu-org-complete-repository (&optional _arg)
   "Complete a `majutsu' link by reading a repository directory."
   (concat "majutsu:"
@@ -113,6 +152,12 @@ available, Org asks which link to store, preferring the revision."
 
 (defun majutsu-org-setup ()
   "Register the Majutsu Org link types and the `org-store-link' remap."
+  ;; A bookmark name is a revset symbol, so following resolves it to
+  ;; wherever the bookmark points at that moment.
+  (org-link-set-parameters "majutsu-bookmark"
+                           :store #'majutsu-org-store-bookmark
+                           :follow #'majutsu-org-open-revision
+                           :complete #'majutsu-org-complete-bookmark)
   (org-link-set-parameters "majutsu-rev"
                            :store #'majutsu-org-store-revision
                            :follow #'majutsu-org-open-revision
